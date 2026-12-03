@@ -36,7 +36,7 @@
                   <v-img
               height="100%"
               :src=currentAvatar
-            >
+            ></v-img>
                 </v-avatar>
           
                   <div>{{ currentUser }}</div>
@@ -62,9 +62,6 @@
                   </v-list-item>
                 </v-list>
               </v-navigation-drawer>
-
-
-                </v-navigation-drawer>
             
                 <v-app-bar app height="72" clipped-right flat>
                   <v-app-bar-nav-icon @click="drawer = !drawer" color="Black"></v-app-bar-nav-icon>
@@ -117,12 +114,7 @@
                     <v-img
                     height="100%"
                     :src=currentAvatar
-                  >
-                  <v-icon 
-                  v-else
-                  :color=""
-                  v-text="icon"
-                  ></v-icon>
+                  ></v-img>
                   </v-avatar>
                   <v-col
                    col="12"
@@ -199,9 +191,8 @@
                           </v-list-item-title>
                         
                         </v-list-item-content>
-
+                    </v-list-item>
                   </v-row>
-                 </v-list-item>
                </v-card-title>
               <v-card-subtitle class="ml-16 px-7">{{item.content}}
               </v-card-subtitle>
@@ -221,12 +212,12 @@
                     <v-btn
                      icon
                      class="mr-0" 
-                     @click="likePost(item.id); item.isLiked = !item.isLiked"
+                     @click="toggleLike(item)"
                     >
                       <v-icon
                        class="mx-0" 
                        color="primary" 
-                       v-if="item.isLiked == false">
+                       v-if="!item.isLiked">
                         mdi-heart-outline
                       </v-icon>
 
@@ -240,7 +231,9 @@
 
                     <span class="subheading mr-8">{{item.likes}}</span>
 
+                    <!-- Only the author sees delete on their own post -->
                     <v-btn
+                     v-if="item.uid && item.uid === currentUid"
                      icon 
                      class="ml-0" 
                      @click="deleteFeed(item.id)">
@@ -274,7 +267,7 @@
               isLoggedIn:false,
               currentUser:null,
               currentAvatar:'',
-              isliked:false,
+              currentUid:null,
 
               links: [
               ['mdi-android-messages', 'Home', 'feed.html'],
@@ -301,84 +294,80 @@
      },
       created(){
         firebase.auth().onAuthStateChanged((user) => {
-            if (user) {
-                this.isLoggedIn = true;
-                // this.currentUser = user.uid;
-              console.log('Feed infor: ', user.uid);
-              var docRef = db.collection("users").doc(user.uid);
-              docRef.get()
+            if (!user) return; // firebase.js sends signed-out visitors to Sign in
+            this.isLoggedIn = true;
+            this.currentUid = user.uid;
+            db.collection("users").doc(user.uid).get()
               .then((doc) =>{
-                  this.currentUser = doc.data().username;
-                  this.currentAvatar = doc.data().avatar;
+                  const profile = doc.data() || {};
+                  this.currentUser = profile.username;
+                  this.currentAvatar = profile.avatar || defaultAvatar();
               })
-              // GET FEEDS FROM FIREBASE
+            // GET FEEDS FROM FIREBASE
             db.collection("feeds").orderBy('publishedAt', 'desc')
               .onSnapshot((querySnapshot)=>{
                   this.feeds = [];
                   querySnapshot.forEach((doc)=>{
-                    var isliked = false
-                    if ((doc.data().likes).indexOf(this.currentUser) > -1){
-                      isLiked = true
-                      }
-                      else{
-                      isLiked = false
-                      }
-
+                      // A new post has no server time until Firestore confirms it,
+                      // so use the local estimate instead of crashing on null.
+                      const data = doc.data({ serverTimestamps: 'estimate' });
+                      const likes = data.likes || [];
+                      const published = data.publishedAt ? data.publishedAt.toDate() : new Date();
                       this.feeds.push({
-                          username:doc.data().username,
-                          avatar:doc.data().avatar,
-                          content:doc.data().content,
-                          likes:doc.data().likes.length,
-                          publishedAt:doc.data().publishedAt,
-                          published_date:doc.data().publishedAt.toDate().toLocaleDateString(),
-                          published_time:doc.data().publishedAt.toDate().toLocaleTimeString(),
+                          uid:data.uid,
+                          username:data.username,
+                          avatar:data.avatar || defaultAvatar(),
+                          content:data.content,
+                          likes:likes.length,
+                          published_date:published.toLocaleDateString(),
+                          published_time:published.toLocaleTimeString(),
                           id:doc.id,
-                          isLiked:isLiked
+                          // Likes are stored by account id, not username
+                          isLiked:likes.indexOf(this.currentUid) > -1
                       })
                    })
+              }, (error)=>{
+                  console.error("Couldn't load the feed: ", error.code);
               })
-          
-            // ...
-            } else {
-            // User is signed out
-            // ...
-            }
         });
       },
       methods: {
             addfeed() {
+              const content = (this.feed.content || '').trim();
+              if (!content) return;
               db.collection('feeds').add ({
                 uid: firebase.auth().currentUser.uid,
                 username: this.currentUser,
                 avatar: this.currentAvatar,
-                content: this.feed.content,
-                likes: this.feed.likes,
-                publishedAt: this.feed.publishedAt 
+                content: content,
+                likes: [],
+                publishedAt: firebase.firestore.FieldValue.serverTimestamp()
               })
-              .then((docRef)=>{
-                console.log("Document written with ID: " , docRef.id);
+              .then(()=>{
+                this.feed.content = ''
               })
               .catch((error)=>{
-                console.log("Error adding document: ", error);
+                console.error("Post not saved: ", error.code);
+                alert("Your post wasn't saved. Please try again.");
               })
-              this.feed.content = ''
             },
             
-          // DELETES SELECTED FEED
+          // DELETES YOUR OWN POST (the rules block deleting anyone else's)
           deleteFeed(id){
             feeds.doc(id).delete()
-            .then(()=>{
-              console.log("Feed id: ", id," deleted successfully");
-            })
             .catch((error)=>{
-              console.error("Error deleting feed item: ", error);
+              console.error("Error deleting feed item: ", error.code);
             })
           },
-          // UPDATE LIKES ON FEED IN "LIKES" ARRAY FIELD
-          likePost(id){
-            feeds.doc(id).update({
-            likes: firebase.firestore.FieldValue.arrayUnion(this.currentUser)
-            });
+          // LIKE OR UNLIKE A POST; "likes" holds the account ids of people who liked it
+          toggleLike(item){
+            const change = item.isLiked
+              ? firebase.firestore.FieldValue.arrayRemove(this.currentUid)
+              : firebase.firestore.FieldValue.arrayUnion(this.currentUid);
+            feeds.doc(item.id).update({ likes: change })
+            .catch((error)=>{
+              console.error("Like not saved: ", error.code);
+            })
           },
          },
           mounted() {},

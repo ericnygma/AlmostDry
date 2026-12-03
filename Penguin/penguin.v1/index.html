@@ -42,6 +42,7 @@
     >
     <v-textarea
         v-model="username"
+        :rules="[rules.required]"
         color="Black"
         label="Username"
         rows="1"
@@ -109,6 +110,7 @@
       <v-spacer></v-spacer>
       <v-btn
         :disabled="!form"
+        :loading="isLoading"
         class="black--text"
         color="Black"
         depressed
@@ -128,7 +130,7 @@
           Legal
         </v-card-title>
         <v-card-text>
-          You Have No Power Here!
+          Penguin is a personal demo project. Posts can be seen by every signed-in member. Direct messages can be seen only by you and the person you message. Please be kind.
         </v-card-text>
         <v-divider></v-divider>
         <v-card-actions>
@@ -166,12 +168,12 @@
             username:'',
             email:'',
             phone:'',
-            avatar:'https://source.unsplash.com/1600x1600/?penguin',
+            avatar:randomAvatar(),
             bio:'',
             agreement: false,
             dialog: false,
             form: false,
-            // isLoading: false,
+            isLoading: false,
             password: '',
             rules: {
                 email: v => !!(v || '').match(/@/) || 'Please enter a valid email',
@@ -184,35 +186,32 @@
       },
       methods:{
         addNewUser(){
-            // var email = this.email;
-            // var password = this.password;
+            this.isLoading = true;
             firebase.auth().createUserWithEmailAndPassword(this.email, this.password)
-            
             .then((userCredential) => {
-                var user = userCredential.user;
-                 return db.collection('users').doc(user.uid).set({
-                    username:this.username,
+                const user = userCredential.user;
+                // Wait for the profile to save before leaving the page,
+                // so Profile never opens on a missing profile.
+                return db.collection('users').doc(user.uid).set({
+                    username:this.username.trim(),
                     email:this.email,
                     phone:this.phone,
                     avatar:this.avatar,
                     bio:this.bio,
-                }),
-                window.location.href = "profile.html";   
-                // Signed in 
-                
-                
-                
-                // var user = userCredential.user;
-                
-            // ...
+                });
+            })
+            .then(() => {
+                window.location.href = "profile.html";
             })
             .catch((error) => {
-            var errorCode = error.code;
-            var errorMessage = error.message;
-            alert(`User already exist. Try again.`)
-            this.form.reset()
-            // ..
-        });
+                this.isLoading = false;
+                if (error.code === 'auth/email-already-in-use') {
+                    alert('An account with that email already exists. Try signing in.');
+                } else {
+                    alert("We couldn't create your account. Please check your details and try again.");
+                }
+                this.$refs.form.resetValidation();
+            });
         }
       },
     })

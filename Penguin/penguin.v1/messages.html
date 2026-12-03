@@ -41,7 +41,7 @@
                   <v-img
               height="100%"
               :src=currentAvatar
-            >
+            ></v-img>
                 </v-avatar>
           
                   <div>{{ currentUser }}</div>
@@ -176,7 +176,7 @@
             .then((doc) =>{
               if (doc.exists) {
                 this.currentUser = doc.data().username;
-                this.currentAvatar = doc.data().avatar;
+                this.currentAvatar = doc.data().avatar || defaultAvatar();
               }
             })
 
@@ -208,7 +208,7 @@
                     id:doc.id,
                     fromUid:data.fromUid,
                     from:this.usernames[data.fromUid] || data.from,
-                    avatar:data.avatar,
+                    avatar:data.avatar || defaultAvatar(),
                     content:data.content,
                     sent:sent,
                     sent_date:sent.toLocaleDateString(),

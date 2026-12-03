@@ -32,9 +32,13 @@ service cloud.firestore {
         && request.resource.data.likes is list
         && request.resource.data.publishedAt == request.time;
 
-      // Liking only touches the likes list.
+      // Liking only touches the likes list, which holds account ids.
+      // You can add or remove your own id, and nobody else's.
       allow update: if signedIn()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
+        && request.resource.data.likes is list
+        && request.resource.data.likes.toSet().difference(resource.data.likes.toSet()).hasOnly([request.auth.uid])
+        && resource.data.likes.toSet().difference(request.resource.data.likes.toSet()).hasOnly([request.auth.uid]);
 
       allow delete: if signedIn() && resource.data.uid == request.auth.uid;
     }

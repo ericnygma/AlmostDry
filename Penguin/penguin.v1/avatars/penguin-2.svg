@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Penguin avatar">
+  <rect width="200" height="200" fill="#F7C6C7"/>
+  <ellipse cx="100" cy="125" rx="62" ry="72" fill="#1F1F24"/>
+  <ellipse cx="100" cy="138" rx="42" ry="56" fill="#FFFFFF"/>
+  <circle cx="100" cy="72" r="46" fill="#1F1F24"/>
+  <ellipse cx="100" cy="82" rx="34" ry="28" fill="#FFFFFF"/>
+  <circle cx="86" cy="74" r="6" fill="#1F1F24"/>
+  <circle cx="114" cy="74" r="6" fill="#1F1F24"/>
+  <circle cx="88" cy="72" r="2" fill="#FFFFFF"/>
+  <circle cx="116" cy="72" r="2" fill="#FFFFFF"/>
+  <path d="M90 86 L110 86 L100 98 Z" fill="#F2A93B"/>
+  <ellipse cx="80" cy="196" rx="16" ry="7" fill="#F2A93B"/>
+  <ellipse cx="120" cy="196" rx="16" ry="7" fill="#F2A93B"/>
+</svg>

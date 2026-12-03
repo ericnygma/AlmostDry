@@ -37,7 +37,7 @@
                   <v-img
                   height="100%"
                   :src=currentAvatar
-                >
+                ></v-img>
                 </v-avatar>
           
                   <div>{{ currentUser }}</div>
@@ -64,8 +64,6 @@
                   </v-list-item>
                 </v-list>
               </v-navigation-drawer>
-
-               </v-navigation-drawer>
             
                 <v-app-bar app height="72" clipped-right flat>
                   <v-app-bar-nav-icon @click="drawer = !drawer" color="Black"></v-app-bar-nav-icon>
@@ -188,6 +186,18 @@
                                 ></v-text-field>
                               </v-col>
                               <v-col cols="12">
+                                <div class="text-caption mb-2">Pick a penguin, or paste an image link below</div>
+                                <v-avatar
+                                  v-for="pic in avatarChoices"
+                                  :key="pic"
+                                  size="56"
+                                  class="mr-2 mb-2"
+                                  style="cursor: pointer"
+                                  :style="currentAvatar === pic ? 'outline: 3px solid black' : ''"
+                                  @click="currentAvatar = pic"
+                                >
+                                  <v-img :src="pic"></v-img>
+                                </v-avatar>
                                 <v-text-field
                                     v-model="currentAvatar"
                                     placeholder="Pick an avatar"
@@ -280,6 +290,8 @@
               currentAvatar:'',
               currentBio:'',
               dialog:false,
+              isLoading:false,
+              avatarChoices: PENGUIN_AVATARS,
               rules: [
                 value => !value || value.size < 2000000 || 'Avatar size should be less than 2 MB!',
                 ],
@@ -295,15 +307,14 @@
         firebase.auth().onAuthStateChanged((user) => {
             if (user) {
                 this.isLoggedIn = true;
-                // this.currentUser = user.uid;
-              console.log('Feed infor: ', user.uid);
               var docRef = db.collection("users").doc(user.uid);
               docRef.get()
               .then((doc) =>{
-                  this.currentUser = doc.data().username;
-                  this.currentAvatar = doc.data().avatar;
-                  this.currentEmail = doc.data().email;
-                  this.currentBio = doc.data().bio;
+                  const profile = doc.data() || {};
+                  this.currentUser = profile.username;
+                  this.currentAvatar = profile.avatar || defaultAvatar();
+                  this.currentEmail = profile.email;
+                  this.currentBio = profile.bio;
               })
             // User is signed in, see docs for a list of available properties
             // https://firebase.google.com/docs/reference/js/firebase.User
@@ -324,35 +335,36 @@
             displayName: this.currentUser,
             photoURL: this.currentAvatar
             }).then(() => {
+                // merge keeps fields this form doesn't show, like phone
                 return db.collection('users').doc(user.uid).set({
                     username:this.currentUser,
                     avatar:this.currentAvatar,
                     bio: this.currentBio,
                     email:this.currentEmail
-
-                })
+                }, { merge: true })
             // Update successful
             // ...
-            }).catch((error) => {
-            // An error occurred
-            // ...
+            }).catch(() => {
+                alert("Your profile wasn't saved. Please try again.");
             });  
           },
         //  LOGS CURRENT USER OUT - WORKS
           logout(){
             firebase.auth().signOut()
             .then(()=>{
-              console.log('Successful sign out')
               window.location.href = "signin_user.html"
             });
           },
-          // DELETES ACCOUNT - WIP
+          // DELETES ACCOUNT - still switched off in the page until it also
+          // removes the user's posts; this only fixes the broken variable.
           deleteAccount(){
-            firebase.auth().currentUser
-            .delete().then(()=>{
-              console.log('user: ', user.id, ' Successful deleted account')
-            }).catch((error)=>{
-              console.log("failed to delete user")
+            const user = firebase.auth().currentUser;
+            db.collection('users').doc(user.uid).delete()
+            .then(() => user.delete())
+            .then(()=>{
+              window.location.href = "index.html"
+            }).catch(()=>{
+              alert("Your account wasn't deleted. Sign out, sign back in, and try again.")
             })
           }
           

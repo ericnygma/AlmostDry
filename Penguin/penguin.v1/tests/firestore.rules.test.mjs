@@ -1,6 +1,6 @@
 import { initializeTestEnvironment, assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { readFileSync } from 'node:fs';
-import { doc, setDoc, getDoc, addDoc, collection, getDocs, query, where, updateDoc, deleteDoc, serverTimestamp, arrayUnion } from 'firebase/firestore';
+import { doc, setDoc, getDoc, addDoc, collection, getDocs, query, where, updateDoc, deleteDoc, serverTimestamp, arrayUnion, arrayRemove } from 'firebase/firestore';
 
 const env = await initializeTestEnvironment({
   projectId: 'demo-penguin',
@@ -16,6 +16,7 @@ await env.withSecurityRulesDisabled(async (ctx) => {
   await setDoc(doc(db, 'messages', 'm1'), { fromUid:'alice', toUid:'bob', participants:['alice','bob'], from:'alice', to:'bob', avatar:'', content:'secret', sent:new Date() });
   await setDoc(doc(db, 'messages', 'legacy'), { from:'alice', to:'bob', content:'old', sent:new Date() });
   await setDoc(doc(db, 'feeds', 'f1'), { uid:'alice', username:'alice', content:'hi', likes:[], publishedAt:new Date() });
+  await setDoc(doc(db, 'feeds', 'f2'), { uid:'bob', username:'bob', content:'yo', likes:['alice'], publishedAt:new Date() });
 });
 const alice = env.authenticatedContext('alice').firestore();
 const bob = env.authenticatedContext('bob').firestore();
@@ -48,7 +49,11 @@ await t("cannot edit someone else's profile", assertFails(setDoc(doc(eve,'users'
 await t('read feed', assertSucceeds(getDocs(collection(eve,'feeds'))));
 await t('post to feed as yourself', assertSucceeds(addDoc(collection(eve,'feeds'), {uid:'eve',username:'eve2',avatar:'',content:'yo',likes:[],publishedAt:serverTimestamp()})));
 await t('cannot post as someone else', assertFails(addDoc(collection(eve,'feeds'), {uid:'alice',username:'alice',avatar:'',content:'yo',likes:[],publishedAt:serverTimestamp()})));
-await t('like a post', assertSucceeds(updateDoc(doc(eve,'feeds','f1'), {likes: arrayUnion('eve2')})));
+await t('like a post', assertSucceeds(updateDoc(doc(eve,'feeds','f1'), {likes: arrayUnion('eve')})));
+await t('unlike a post', assertSucceeds(updateDoc(doc(eve,'feeds','f1'), {likes: arrayRemove('eve')})));
+await t('cannot like as someone else', assertFails(updateDoc(doc(eve,'feeds','f1'), {likes: arrayUnion('bob')})));
+await t("cannot remove someone else's like", assertFails(updateDoc(doc(eve,'feeds','f2'), {likes: arrayRemove('alice')})));
+await t('cannot wipe all likes', assertFails(updateDoc(doc(eve,'feeds','f2'), {likes: []})));
 await t("cannot rewrite someone's post", assertFails(updateDoc(doc(eve,'feeds','f1'), {content:'hacked'})));
 await t("cannot delete someone's post", assertFails(deleteDoc(doc(eve,'feeds','f1'))));
 await t('delete own post', assertSucceeds(deleteDoc(doc(alice,'feeds','f1'))));
