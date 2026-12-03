@@ -6,12 +6,12 @@
 
   // Your web app's Firebase configuration
   const firebaseConfig = {
-    apiKey: "AIzaSyDuAT2UWqLS-yfv_te2cwDvYt0q6d8xzH8",
-    authDomain: "penguin-90c73.firebaseapp.com",
-    projectId: "penguin-90c73",
-    storageBucket: "penguin-90c73.appspot.com",
-    messagingSenderId: "932014378832",
-    appId: "1:932014378832:web:c648f929e424a0a10c6655"
+    apiKey: "AIzaSyDLVszhe45ifsiZ9xbfndri7_jT3DD4Nhk",
+    authDomain: "core-33394.firebaseapp.com",
+    projectId: "core-33394",
+    storageBucket: "core-33394.firebasestorage.app",
+    messagingSenderId: "151898867589",
+    appId: "1:151898867589:web:fd5fa1811c6b0304cc26ec"
   };
 
   // Initialize Firebase
