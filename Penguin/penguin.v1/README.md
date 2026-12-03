@@ -34,3 +34,8 @@
 
 
 
+
+## Security rules
+- `firestore.rules` holds the Firestore security rules. Direct messages can only be read by their sender and recipient, and are addressed by account id, not username.
+- Deploy them from this folder: `firebase deploy --only firestore:rules` (needs the Firebase CLI and access to the `penguin-90c73` project).
+- Tests: in `tests/`, run `npm install` then `npm test` (needs Java for the Firestore emulator).

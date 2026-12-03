@@ -1,0 +1,64 @@
+rules_version = '2';
+
+// Firestore security rules for Penguin.v1.
+// Deploy from this folder with: firebase deploy --only firestore:rules
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function myProfile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    // Profiles: any signed-in user can see profiles (needed for the
+    // contacts list), but only the owner can create or change their own.
+    match /users/{uid} {
+      allow read: if signedIn();
+      allow create, update, delete: if signedIn() && request.auth.uid == uid;
+    }
+
+    // Feed posts: signed-in users can read and post as themselves,
+    // like any post, and delete only their own posts.
+    match /feeds/{postId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.content is string
+        && request.resource.data.content.size() <= 225
+        && request.resource.data.likes is list
+        && request.resource.data.publishedAt == request.time;
+
+      // Liking only touches the likes list.
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes']);
+
+      allow delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+
+    // Direct messages: only the sender and the recipient can read a message.
+    // The sender must be the signed-in user, the recipient must be a real
+    // user, and messages can't be edited afterwards.
+    match /messages/{messageId} {
+      allow read: if signedIn() && request.auth.uid in resource.data.participants;
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(
+             ['fromUid', 'toUid', 'participants', 'from', 'to', 'avatar', 'content', 'sent'])
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.toUid is string
+        && exists(/databases/$(database)/documents/users/$(request.resource.data.toUid))
+        && request.resource.data.participants == [request.auth.uid, request.resource.data.toUid]
+        && request.resource.data.from == myProfile().username
+        && request.resource.data.content is string
+        && request.resource.data.content.size() > 0
+        && request.resource.data.content.size() <= 225
+        && request.resource.data.sent == request.time;
+
+      allow update, delete: if false;
+    }
+  }
+}

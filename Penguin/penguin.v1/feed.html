@@ -348,6 +348,7 @@
       methods: {
             addfeed() {
               db.collection('feeds').add ({
+                uid: firebase.auth().currentUser.uid,
                 username: this.currentUser,
                 avatar: this.currentAvatar,
                 content: this.feed.content,

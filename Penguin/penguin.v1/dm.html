@@ -170,7 +170,7 @@
             
                         <v-list-item
                           v-else
-                          :key="item.title"
+                          :key="item.id"
                           ripple
                         >
                           <v-list-item-avatar>
@@ -206,128 +206,134 @@
   <script src="https://cdn.jsdelivr.net/npm/vue@2.x/dist/vue.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/vuetify@2.x/dist/vuetify.js"></script>
   <script>
-    
-
     new Vue({
       el: '#app',
       vuetify: new Vuetify(),
       data(){
-          return{
-              drawer:null,
-              isLoggedIn:false,
-              currentUser:null,
-              currentAvatar:'',
-              messages:[],
-              contacts:[],
-              links: [
-                ['mdi-android-messages', 'Home', 'feed.html'],
-                ['mdi-contacts-outline', 'Messages', 'messages.html'],
-                ['mdi-inbox-arrow-down', 'DM', 'dm.html'],
-                ['mdi-account-circle', 'Profile', 'profile.html'],
-                ],
-            message:{
-                to:'',
-                from:'',
-                avatar:'',
-                content:'',
-                sent: firebase.firestore.FieldValue.serverTimestamp()
-              },
-              messages:[],
-              rules: {
-                counter: value=> value.length <=225 || 'Max 225 characters',
+        return{
+          drawer:null,
+          isLoggedIn:false,
+          uid:null,
+          currentUser:null,
+          currentAvatar:'',
+          messages:[],
+          // Contacts are { text: username, value: uid } so a DM is addressed
+          // to an account id, not to a name anyone can change.
+          contacts:[],
+          usernames:{},
+          links: [
+            ['mdi-android-messages', 'Home', 'feed.html'],
+            ['mdi-contacts-outline', 'Messages', 'messages.html'],
+            ['mdi-inbox-arrow-down', 'DM', 'dm.html'],
+            ['mdi-account-circle', 'Profile', 'profile.html'],
+          ],
+          message:{
+            to:'',
+            content:'',
           },
-                  
-          }
-     },
+          rules: {
+            counter: value=> (value || '').length <=225 || 'Max 225 characters',
+          },
+          unsubscribers:[],
+        }
+      },
       created(){
         firebase.auth().onAuthStateChanged((user) => {
-            if (user) {
-                this.isLoggedIn = true;
-                // this.currentUser = user.uid;
-              console.log('Feed infor: ', user.uid);
-              var docRef = db.collection("users").doc(user.uid);
-              docRef.get()
-              .then((doc) =>{
-                  this.currentUser = doc.data().username;
-                  this.currentAvatar = doc.data().avatar;
+          this.stopListening();
+          if (!user) {
+            window.location.href = "signin_user.html";
+            return;
+          }
+          this.isLoggedIn = true;
+          this.uid = user.uid;
+
+          db.collection("users").doc(user.uid).get()
+            .then((doc) =>{
+              if (doc.exists) {
+                this.currentUser = doc.data().username;
+                this.currentAvatar = doc.data().avatar;
+              }
+            })
+
+          // Contacts list: everyone except you.
+          this.unsubscribers.push(
+            db.collection("users").onSnapshot((querySnapshot)=>{
+              const contacts = [];
+              const usernames = {};
+              querySnapshot.forEach((doc)=>{
+                usernames[doc.id] = doc.data().username;
+                if (doc.id !== user.uid) {
+                  contacts.push({ text: doc.data().username, value: doc.id });
+                }
               })
-              db.collection("messages").orderBy('sent', 'desc')
+              this.contacts = contacts;
+              this.usernames = usernames;
+            })
+          );
+
+          // Only ask Firestore for messages you're part of. The security rules
+          // refuse any query that isn't limited this way.
+          this.unsubscribers.push(
+            db.collection("messages")
+              .where('participants', 'array-contains', user.uid)
               .onSnapshot((querySnapshot)=>{
-                  this.messages = [];
-                  console.log(messages)
-                  
-                  querySnapshot.forEach((doc)=>{
-                    if (doc.data().to == this.currentUser || doc.data().from == this.currentUser){
-                      this.messages.push({
-                          to:doc.data().to,
-                          from:doc.data().from,
-                          avatar:doc.data().avatar,
-                          content:doc.data().content,
-                          sent:doc.data().sent,
-                          sent_date:doc.data().sent.toDate().toLocaleDateString(),
-                          sent_time:doc.data().sent.toDate().toLocaleTimeString(),
-                          id:doc.id,
-                      })
-                    }
-                      console.log('To: ',doc.data().to )
-                      console.log('From: ',doc.data().from)
-                      console.log('Message: ',doc.data().content)
-                      console.log("Time: ",doc.data().sent)
-                      console.log('All: ',doc.data())
-                      console.log('you are: ', this.currentUser)
-                      console.log(this.currentUser !== doc.data().to)
-                   })
+                const list = [];
+                querySnapshot.forEach((doc)=>{
+                  const data = doc.data({ serverTimestamps: 'estimate' });
+                  const sent = data.sent ? data.sent.toDate() : new Date();
+                  list.push({
+                    id:doc.id,
+                    fromUid:data.fromUid,
+                    toUid:data.toUid,
+                    from:this.usernames[data.fromUid] || data.from,
+                    to:this.usernames[data.toUid] || data.to,
+                    avatar:data.avatar,
+                    content:data.content,
+                    sent:sent,
+                    sent_date:sent.toLocaleDateString(),
+                    sent_time:sent.toLocaleTimeString(),
+                  })
+                })
+                // Sorted here so Firestore doesn't need an extra index.
+                list.sort((a, b) => b.sent - a.sent);
+                this.messages = list;
+              }, (error)=>{
+                console.error("Couldn't load messages: ", error.code);
               })
-            // User is signed in, see docs for a list of available properties
-            // https://firebase.google.com/docs/reference/js/firebase.User
-            // ...
-            } else {
-            // User is signed out
-            // ...
-            }
+          );
         });
       },
-      methods: {
-        send(){
-          db.collection('messages').add({
-            from: this.currentUser,
-            avatar:this.currentAvatar,
-            to: this.message.to,
-            content: this.message.content,
-            sent:this.message.sent
-        })
-            .then((docRef)=>{
-            console.log("Document written with id: ", docRef.id);
-        })
-            .catch((error)=>{
-            console.log("Error sending document: ", error);
-        })
-        this.message.content = ''
-    },
-    
+      beforeDestroy(){
+        this.stopListening();
       },
-      mounted(){
-        db.collection("users")
-              .onSnapshot((querySnapshot)=>{
-                  this.contacts = [];
-                  console.log(this.contacts)
-                  querySnapshot.forEach((doc)=>{
-                      this.contacts.push(
-                        doc.data().username
-                          // avatar:doc.data().avatar,
-                          // id:doc.id,
-                      )
-                      console.log('To: ',doc.data().username )
-                      // console.log('From: ',doc.data().from)
-                      // console.log('Message: ',doc.data().content)
-                      // console.log("Time: ",doc.data().sent)
-                      // console.log('All: ',doc.data())
-                      // console.log('you are: ', this.currentUser)
-                      // console.log(this.currentUser !== doc.data().to)
-                   })
-              })
-      }
-            
+      methods: {
+        stopListening(){
+          this.unsubscribers.forEach((unsubscribe) => unsubscribe());
+          this.unsubscribers = [];
+        },
+        send(){
+          const content = (this.message.content || '').trim();
+          if (!this.uid || !this.message.to || !content) {
+            return;
+          }
+          db.collection('messages').add({
+            fromUid: this.uid,
+            toUid: this.message.to,
+            participants: [this.uid, this.message.to],
+            from: this.currentUser,
+            to: this.usernames[this.message.to] || '',
+            avatar: this.currentAvatar || '',
+            content: content,
+            sent: firebase.firestore.FieldValue.serverTimestamp()
+          })
+            .then(()=>{
+              this.message.content = '';
+            })
+            .catch((error)=>{
+              console.error("Message not sent: ", error.code);
+            })
+        },
+      },
     })
   </script>
 </body>
