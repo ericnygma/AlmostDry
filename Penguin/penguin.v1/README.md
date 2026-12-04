@@ -34,3 +34,14 @@
 
 
 
+
+## Security rules
+- `firestore.rules` holds the Firestore security rules. Direct messages can only be read by their sender and recipient, and are addressed by account id, not username.
+- Deploy them from this folder: `firebase deploy --only firestore:rules` (needs the Firebase CLI and access to the `core-33394` project).
+- Tests: in `tests/`, run `npm install` then `npm test` (needs Java for the Firestore emulator).
+- Likes are stored as account ids. You can only add or remove your own like, and only a post's author can delete it.
+
+## Sign-in and avatars
+- Every page except Sign up and Sign in sends signed-out visitors to Sign in (the guard is in `firebase.js`).
+- "Forgot password?" on Sign in sends Firebase's password reset email to the address typed in.
+- New accounts get one of four bundled penguin avatars from `avatars/`; Profile lets you pick another or paste an image link.

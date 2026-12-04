@@ -65,7 +65,7 @@
         type="password"
         outlined
       ></v-text-field>
-      <p><a href="#">Forgot password?</a></p>
+      <p><a href="#" @click.prevent="resetPassword()">Forgot password?</a></p>
      
     </v-form>
     <!-- <v-divider></v-divider> -->
@@ -107,7 +107,7 @@
             dialog: false,
             email: '',
             form: false,
-            // isLoading: false,
+            isLoading: false,
             password: '',
             rules: {
                 email: v => !!(v || '').match(/@/) || 'Please enter a valid email',
@@ -120,25 +120,29 @@
       },
       methods:{
         userSignIn(){
-            // var email = this.email;
-            // var password = this.password;
+            this.isLoading = true;
             firebase.auth().signInWithEmailAndPassword(this.email, this.password)
-            
-            .then((userCredential) => {
-                // Signed in 
-                console.log(userCredential.user)
-                var user = userCredential.user;
-                alert(`You are logged in as ${user.email}`);
+            .then(() => {
                 window.location.href = "profile.html"
-
-            // ...
             })
-            .catch((error) => {
+            .catch(() => {
+                this.isLoading = false;
                 alert(`Incorrect email and/or password`);
-            var errorCode = error.code;
-            var errorMessage = error.message;
-            // ..
-        });
+            });
+        },
+        // Sends Firebase's password reset email to the address typed above.
+        resetPassword(){
+            const email = (this.email || '').trim();
+            if (!email.match(/@/)) {
+                alert('Type your email address above, then tap "Forgot password?" again.');
+                return;
+            }
+            firebase.auth().sendPasswordResetEmail(email)
+            .catch(() => {})
+            .then(() => {
+                // Same message either way, so the page doesn't reveal which emails have accounts.
+                alert(`If ${email} has a Penguin account, a password reset link is on its way.`);
+            });
         }
       },
     })
